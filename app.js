@@ -1,4 +1,4 @@
-let schedule=[],weekOffset=0,groupMode="all",viewMode="week",dayOffset=0;
+let schedule=[],weekOffset=0,groupMode="all",viewMode="week",dayOffset=0,nextLesson=null;
 const $=id=>document.getElementById(id);
 const ruDate=d=>new Date(d+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
 const dayNames=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
@@ -45,7 +45,8 @@ function render(){
  const weekItems=data.filter(x=>x.date>=statsWeekStart&&x.date<=statsWeekEnd);
  $("todayCount").textContent=todayItems.length;$("weekCount").textContent=weekItems.length;
  $("examCount").textContent=schedule.filter(isExam).length;
- const upcoming=data.filter(x=>new Date(x.date+"T"+x.start+":00")>=now).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0];
+ const upcoming=data.filter(x=>new Date(x.date+"T"+x.start+":00")>now).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0];
+ nextLesson=upcoming||null;
  if(upcoming){$("nextTitle").textContent=upcoming.subject;$("nextDetails").textContent=`${ruDate(upcoming.date)} · ${upcoming.start} · ${upcoming.room} · ${upcoming.teacher}`;countdown(upcoming)}
  else{$("nextTitle").textContent="Ближайших занятий нет";$("nextDetails").textContent="В загруженном расписании больше нет предстоящих занятий.";$("countdown").textContent="—"}
  $("prevPeriod").textContent=viewMode==="day"?"← Предыдущий день":"← Предыдущая неделя";
@@ -63,4 +64,11 @@ $("todayBtn").onclick=()=>{weekOffset=0;dayOffset=0;render()};
 $("groupFilter").onchange=e=>{groupMode=e.target.value;render()};
 $("themeBtn").onclick=()=>{document.body.classList.toggle("dark");localStorage.setItem("ruz-dark",document.body.classList.contains("dark")?"1":"0")};
 if(localStorage.getItem("ruz-dark")==="1")document.body.classList.add("dark");
-fetch("./schedule.json").then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()}).then(data=>{schedule=data;$("dataInfo").textContent=`Загружено занятий: ${schedule.length}`;render();setInterval(()=>{if($("nextTitle").textContent!=="Ближайших занятий нет")render()},30000)}).catch(err=>{$("nextTitle").textContent="Не удалось загрузить расписание";$("nextDetails").textContent="Проверь, что schedule.json загружен рядом с index.html."; $("dataInfo").textContent=err.message;console.error(err)});
+fetch("./schedule.json").then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()}).then(data=>{schedule=data;$("dataInfo").textContent=`Загружено занятий: ${schedule.length}`;render();
+ // Обновляем только таймер каждую секунду, не перерисовывая весь календарь.
+ setInterval(()=>{
+   if(!nextLesson)return;
+   if(new Date(nextLesson.date+"T"+nextLesson.start+":00")<=new Date())render();
+   else countdown(nextLesson);
+ },1000);
+}).catch(err=>{$("nextTitle").textContent="Не удалось загрузить расписание";$("nextDetails").textContent="Проверь, что schedule.json загружен рядом с index.html."; $("dataInfo").textContent=err.message;console.error(err)});
